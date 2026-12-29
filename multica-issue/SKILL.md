@@ -1,6 +1,6 @@
 ---
 name: multica-issue
-description: 管理 Multica（蓝序智能体工作台、agent.huiwei.tech）的 Issue 和评论。用于按链接或编号查询、创建、修改、指派任务，查看执行记录，添加、回复、编辑、置顶、取消置顶、删除评论，解决或重新打开评论线程，上传附件。仅在目标明确为 Multica 时使用。
+description: 管理 Multica（蓝序智能体工作台、agent.huiwei.tech）的 Issue 和评论。用于按链接或编号查询、创建、修改状态、指派及删除 Issue，测试 Multica 连接，查看执行记录，添加、回复、编辑、置顶、取消置顶、删除评论，解决或重新打开评论线程，上传附件。仅在目标明确为 Multica 时使用。
 ---
 
 # Multica Issue
@@ -55,7 +55,6 @@ mi assign "$ISSUE" --to-id "$ASSIGNEE_ID"
 mi comment add "$ISSUE" --content-file "$BODY_FILE"
 mi comment add "$ISSUE" --parent "$COMMENT" --content-file "$BODY_FILE"
 mi comment add "$ISSUE" --content "$TEXT" --attachment "$FILE"
-mi comment delete "$COMMENT"
 ```
 
 局部修改描述优先用 edit-description，从当前正文截取唯一匹配的原文。完整改写时用撰写所依据的 get 结果中的 description_revision 作为 DESC_REV，单独提交描述。若冲突，重读并合并，无法判断时请用户选择，不省略版本强行覆盖。
@@ -81,3 +80,27 @@ mi comment unresolve "$ROOT_COMMENT"
 - **删除** 只传目标评论 UUID。回复会保留，有回复的评论可能显示为空占位，核对 deleted_at，避免重复删除。
 
 写入后通过 get 或上述完整线程读取命令复查目标字段、评论 ID 和内容。超时或结果不明时先查重，无法确认则停止并说明，避免重复发布。返回工作空间、Issue 编号或已知链接、实际变更和验证结果，区分已完成与待确认事项。
+
+## 删除评论和 Issue
+
+仅在用户明确要求删除相应对象时执行。删除评论与删除 Issue 是独立操作。仅删除 Issue 时无需逐条删除评论。
+
+- 删除评论前按上节读取线程并确认归属。执行 `mi comment delete "$COMMENT"`，再用 `mi comment list "$ISSUE" --full --output json` 核对目标 UUID 消失或 deleted_at 已设置。若列表分页，不能仅凭第一页缺失判断成功。
+- 删除 Issue 不可撤销，会移除评论及附件、取消运行中的任务并解除子 Issue 关联。用完整 UUID 核对工作空间、编号、标题和预览结果。目标不符时停止。仅在授权范围已明确时使用 --yes。
+
+```sh
+mi get "$ISSUE" --fields id,identifier,title,workspace_id
+mi delete "$ISSUE" --dry-run
+```
+
+核对通过后执行 `mi delete "$ISSUE" --yes`。确认命令返回已删除的目标编号，再单独运行 `mi get "$ISSUE" --fields identifier`。预期为资源不存在，CLI 0.19.0 实测退出码为 4。结合删除成功响应与回读消息判断，不能单凭非零退出码或网络、鉴权错误判定成功。
+
+## 连接测试
+
+默认只读检查认证、工作空间和列表。以下写入步骤已在植物之域实测，按用户指定范围逐步执行。测试写入前查重，使用本次唯一的测试标题，不复用历史测试对象。每步核验通过后再继续。
+
+1. 执行 `mi create --title "$TITLE" --description "仅验证 Multica 连接，无需跟进。" --status todo --output json`，记录返回的 id 为 ISSUE，核对 workspace_id、identifier 和 todo 状态。
+2. 执行 `mi update "$ISSUE" --status in_progress`，用 `mi get "$ISSUE" --fields identifier,status,title` 确认状态。
+3. 执行 `mi comment add "$ISSUE" --content "$TEXT" --output json`，记录返回的 id 为 COMMENT。按上节完整线程查询核对 issue_id、作者和正文，取该评论的 revision 为 REV。
+4. 执行 `mi comment update "$COMMENT" --expected-revision "$REV" --content "$NEW_TEXT"`。重新读取完整线程，确认评论 UUID 不变、正文匹配、revision 增加。
+5. 若要求测试两项删除，先删除并验证本次评论，再删除并验证本次 Issue。若出现他人新增内容或非预期关联，先报告影响。未授权清理时保留测试对象。报告各步骤实际结果及残留数据。
