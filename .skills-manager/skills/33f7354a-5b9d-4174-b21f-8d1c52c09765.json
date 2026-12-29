@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "33f7354a-5b9d-4174-b21f-8d1c52c09765",
+  "path": "multica-issue",
+  "path_key": "multica-issue",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}
