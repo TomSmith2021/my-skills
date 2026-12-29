@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "bb39893d-efce-4fd4-9cd4-1e0333c5b413",
+  "path": "cnb-code-commit",
+  "path_key": "cnb-code-commit",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

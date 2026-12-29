@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "79fd44d0-d7c3-4a17-995e-c4b9618fb8c0",
+  "path": "cnb-api",
+  "path_key": "cnb-api",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

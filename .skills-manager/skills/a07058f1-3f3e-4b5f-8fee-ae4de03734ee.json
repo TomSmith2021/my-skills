@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "a07058f1-3f3e-4b5f-8fee-ae4de03734ee",
+  "path": "cnb-pipeline",
+  "path_key": "cnb-pipeline",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

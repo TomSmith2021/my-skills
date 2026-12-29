@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "179d31df-fad7-46bf-a85e-e6a1c8f528d4",
+  "path": "cnb-npc-search",
+  "path_key": "cnb-npc-search",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

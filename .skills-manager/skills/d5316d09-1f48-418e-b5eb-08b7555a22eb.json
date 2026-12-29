@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "d5316d09-1f48-418e-b5eb-08b7555a22eb",
+  "path": "cnb-upload-attachment",
+  "path_key": "cnb-upload-attachment",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

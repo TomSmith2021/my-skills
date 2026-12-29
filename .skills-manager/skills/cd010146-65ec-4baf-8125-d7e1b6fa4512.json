@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "cd010146-65ec-4baf-8125-d7e1b6fa4512",
+  "path": "cnb-text-path-converter",
+  "path_key": "cnb-text-path-converter",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

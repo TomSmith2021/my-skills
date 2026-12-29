@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "be78cf9b-8c17-4279-a8e2-63bed600387a",
+  "path": "cnb-code-review",
+  "path_key": "cnb-code-review",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}
