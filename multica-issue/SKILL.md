@@ -1,11 +1,11 @@
 ---
 name: multica-issue
-description: 管理 Multica（蓝序智能体工作台、agent.huiwei.tech）的 Issue 和评论。用于按链接或编号查询、创建、修改、指派任务，查看执行记录，添加、回复、编辑或删除评论及上传附件。仅在目标明确为 Multica 时使用。
+description: 管理 Multica（蓝序智能体工作台、agent.huiwei.tech）的 Issue 和评论。用于按链接或编号查询、创建、修改、指派任务，查看执行记录，添加、回复、编辑、置顶、取消置顶、删除评论，解决或重新打开评论线程，上传附件。仅在目标明确为 Multica 时使用。
 ---
 
 # Multica Issue
 
-使用本机 Multica CLI。默认连接 https://agent.huiwei.tech，使用独立的 huiwei profile。不要将站点凭据发送给其他域名。若用户指定其他实例，先确定该实例对应的 profile。
+适配 Multica CLI 0.19.0。用 `multica --version` 核对版本，遇到差异时查对应命令的 --help。默认连接 https://agent.huiwei.tech，使用独立的 huiwei profile。不要将站点凭据发送给其他域名。若用户指定其他实例，先确定该实例对应的 profile。
 
 ## 连接和定位
 
@@ -27,7 +27,7 @@ multica_huiwei workspace list
 mi() { multica_huiwei --workspace-id "$WS" issue "$@"; }
 mi list --output json
 mi search "$QUERY" --output json
-mi get "$ISSUE"
+mi get "$ISSUE" --output json
 mi runs "$ISSUE" --full-id
 mi comment list "$ISSUE" --output json
 ```
@@ -41,7 +41,8 @@ mi comment list "$ISSUE" --output json
 ```sh
 mi create --title "$TITLE" --description-file "$BODY_FILE" --project "$PROJECT_ID"
 mi update "$ISSUE" --title "$TITLE"
-mi update "$ISSUE" --description-file "$BODY_FILE"
+mi edit-description "$ISSUE" --old "$OLD" --new "$NEW"
+mi update "$ISSUE" --description-file "$BODY_FILE" --description-base-revision "$DESC_REV"
 mi update "$ISSUE" --status "$STATUS" --priority "$PRIORITY"
 mi assign "$ISSUE" --to-id "$ASSIGNEE_ID"
 mi comment add "$ISSUE" --content-file "$BODY_FILE"
@@ -50,8 +51,26 @@ mi comment add "$ISSUE" --content "$TEXT" --attachment "$FILE"
 mi comment delete "$COMMENT"
 ```
 
-正文文件使用 UTF-8。多行 Markdown 或含反斜线的内容优先通过文件或 --description-stdin / --content-stdin 传递。上传前核对附件范围。删除或编辑评论前先从对应 Issue 的评论列表核对评论 UUID、作者、原文和回复关系。删除参数仅为评论 UUID。
+局部修改描述优先用 edit-description，从当前正文截取唯一匹配的原文。完整改写时用撰写所依据的 get 结果中的 description_revision 作为 DESC_REV，单独提交描述。若冲突，重读并合并，无法判断时请用户选择，不省略版本强行覆盖。
 
-**原地编辑评论** 先运行 `mi comment --help`。若提供 edit 或 update，读取对应子命令帮助后操作。0.3.5 只有 add、list、delete。此时检查当前部署已认证页面中该条评论的编辑入口，或使用该部署文档明确支持的更新接口。无法确认时说明限制，保留原评论，不猜测 API、不自动删后重发或追加更正。
+正文文件使用 UTF-8，默认放在当前工作目录内。多行正文优先用 --description-stdin 或 --content-stdin。上传前核对文件内容和范围，不自动启用 --allow-external-file。由评论触发的 Agent 回复须用 --parent 指向触发评论。普通回复不主动使用 --steer 或 --steer-active 干预运行。
 
-写入后通过 get 或评论列表复查目标字段、评论 ID 和内容。超时或结果不明时先查重，无法确认则停止并说明，避免重复发布。返回工作空间、Issue 编号或已知链接、实际变更和验证结果，区分已完成与待确认事项。
+## 评论与线程
+
+默认列表分页且折叠已解决的讨论。查全量时加 --full，按标准错误中的下一页游标成对传入 --before 和 --before-id，跨页按评论 UUID 去重。--full 只展开折叠。读取指定讨论用下方第一条命令，若被截断则配合 --tail 和回复游标继续。核对所属 Issue、目标评论 UUID、作者、原文及回复关系。
+
+```sh
+mi comment list "$ISSUE" --thread "$COMMENT" --full --output json
+mi comment update "$COMMENT" --expected-revision "$REV" --content-file "$BODY_FILE"
+mi comment pin "$COMMENT"
+mi comment unpin "$COMMENT"
+mi comment resolve "$ROOT_COMMENT"
+mi comment unresolve "$ROOT_COMMENT"
+```
+
+- **编辑** 仅能改本人发布的评论。先用上面的 --thread 和 --full 获取最新数据，按目标 UUID 找到该评论自身的正整数 revision 作为 REV。普通列表可能滞后。编辑保留附件，但会取消该评论触发且仍在执行的任务，并重新调度新正文提及的 Agent。涉及运行中任务或新增提及时，先说明影响，确认在授权范围内。
+- **并发冲突** 重新读取完整线程，把用户要求合并到最新正文，再用对应版本提交。禁止仅替换版本号重发旧正文。再次冲突或无法合并时停止并说明。客户端或服务端不支持编辑时保留原评论，不自动删后重发。
+- **置顶与解决** 置顶结果在 Issue 的 pinned_comments 中核对。解决或重新打开讨论用线程根评论 UUID，复查完整线程，不改变 Issue 状态。
+- **删除** 只传目标评论 UUID。回复会保留，有回复的评论可能显示为空占位，核对 deleted_at，避免重复删除。
+
+写入后通过 get 或上述完整线程读取命令复查目标字段、评论 ID 和内容。超时或结果不明时先查重，无法确认则停止并说明，避免重复发布。返回工作空间、Issue 编号或已知链接、实际变更和验证结果，区分已完成与待确认事项。
