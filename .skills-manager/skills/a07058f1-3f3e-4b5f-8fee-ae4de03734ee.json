@@ -6,9 +6,10 @@
   "enabled": true,
   "tags": [],
   "source": {
-    "type": "local",
-    "ref": null,
-    "subpath": null,
-    "branch": null
+    "type": "git",
+    "ref": "https://cnb.cool/cnb/skills/cnb-skill.git",
+    "subpath": "skills/cnb-pipeline",
+    "branch": "main",
+    "revision": "603a7bc164936a25a5db452a7d73e4b2c9c8c283"
   }
 }

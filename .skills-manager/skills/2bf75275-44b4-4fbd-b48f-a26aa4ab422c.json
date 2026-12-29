@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "skill_id": "2bf75275-44b4-4fbd-b48f-a26aa4ab422c",
+  "path": "cnb-version",
+  "path_key": "cnb-version",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "git",
+    "ref": "https://cnb.cool/cnb/skills/cnb-skill.git",
+    "subpath": "skills/cnb-version",
+    "branch": "main",
+    "revision": "603a7bc164936a25a5db452a7d73e4b2c9c8c283"
+  }
+}

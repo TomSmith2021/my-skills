@@ -1,213 +1,122 @@
 # CNB 流水线语法参考
 
-## 触发事件
+> 本文件只写**易错点**：哪里容易配错、配错了会怎样。
+> 字段全表、事件全表、默认值一律用 `cnb-docs` 现查官方文档。
 
-### Git 事件
+## 结构骨架
 
-| 事件 | 时机 | 代码版本 |
-|------|------|----------|
-| `push` | 推送代码 | 当前分支最新 |
-| `commit.add` | 推送含新提交时（提供 `CNB_NEW_COMMITS_COUNT`） | 当前分支最新 |
-| `branch.create` / `branch.delete` | 分支创建/删除 | 最新/默认分支 |
-| `pull_request` | PR 创建/重新打开/源分支 push | 预合并后 |
-| `pull_request.update` | 同上 + title/description 修改 | 预合并后 |
-| `pull_request.target` | 同 PR，但用目标分支代码执行 | 目标分支最新 |
-| `pull_request.merged` | PR 合并后 | 合并后 |
-| `pull_request.mergeable` | 保护分支 + 无冲突 + 评审通过（配置取自目标分支） | 目标分支最新 |
-| `pull_request.approved` / `.changes_requested` | 评审操作 | 预合并后 |
-| `pull_request.comment` | PR 评论 | 预合并后 |
-| `tag_push` | 推送 Tag | 当前 Tag |
-| `auto_tag` | 页面点击「自动生成 Tag」 | 默认分支 |
+配置层级：**分支 → 事件 → Pipeline → Stage → Job**。字段全表查官方语法手册（`cnb-docs`）。
+骨架只列形状，事件名、节点规格、插件参数等取值现查文档：
 
-### 页面/API/定时/Issue/NPC 事件
+```yaml
+<branch>:                          # main / "feature/*" / "$"(兜底)
+  <event>:                         # 事件名与适用场景查官方触发规则文档
+    - name: <pipeline-name>
+      # runner:                    # 可选；默认核数与可选节点规格查官方构建节点文档
+      #   cpus: 8
+      #   namespace: group         # 自托管构建机：与 tags 成对配置（见 self-hosted-runner.md）
+      #   tags: [mac, arm64]
+      docker:
+        image: node:20             # 或 build (Dockerfile) 或 devcontainer
+      services:
+        - docker                   # Docker-in-Docker
+      env:
+        KEY: value
+      imports:
+        - https://cnb.cool/<org>/<secret-repo>/-/blob/main/secrets.yml
+      stages:
+        - name: step1
+          script: echo hello       # 脚本任务
+        - name: step2
+          type: <分类:任务名>       # 内置任务，如 cnb:trigger
+          options: { ... }
+        - name: step3
+          image: plugins/docker    # 插件任务
+          settings: { ... }
+      failStages: [...]            # stages 失败时执行
+      endStages: [...]             # prepare 成功后，无论 stages 成功或失败均执行
+```
 
-| 事件 | 时机 | 说明 |
-|------|------|------|
-| `web_trigger` / `web_trigger_*` | 页面手动触发 | 支持自定义按钮（`.cnb/web_trigger.yml`） |
-| `api_trigger` / `api_trigger_*` | API / `cnb:apply` / `cnb:trigger` | 可指定版本 |
-| `tag_deploy.*` | Tag/Release 页面「部署」按钮 | 需配 `.cnb/tag_deploy.yml` |
-| `"crontab: 30 5 * * *"` | 定时任务（cron 表达式） | 指定分支最新 |
-| `issue.open/close/reopen/update/comment` | Issue 事件（挂在 `$` 下） | 默认分支 |
-| `issue.comment@npc` / `pull_request.comment@npc` | @NPC 触发 | 评论者为触发者 |
-| `vscode` | 云原生开发 | 当前分支 |
+### Stage 执行语义（三条链）
 
-> **在线文档**：${CNB_WEB_PROTOCOL:-https}://docs.${CNB_WEB_HOST:-cnb.cool}/zh/build/trigger-rule.md
+- **`stages`（主链）**：顺序执行，任一失败即中断，跳转 `failStages`；**影响流水线状态**。用于构建、测试、部署。
+- **`failStages`（失败链）**：仅当 `stages` 有失败时执行；**影响流水线状态**。用于失败通知、回滚、清理。
+- **`endStages`（收尾链）**：`prepare` 成功后，无论 `stages` 成败均执行（在 `stages`/`failStages` 之后）；
+  **不影响最终状态**。用于清理临时文件、归档日志。
 
----
+成功/失败要发不同消息时：失败通知放 `failStages`，「仅成功时才发的通知」放 `stages` 末尾，
+成功通知放 `stages` 最后一个任务。`endStages` 失败时也会执行，不放通知。
 
-## Pipeline 全部字段
+### Pipeline 字段易错点
+
+- **`runner` 默认即可**：默认 8 核 16G；需要指定架构/核数时才写。
+  节点标签与核数范围以官方文档为准。
+- **`runner.namespace: group` 与 `runner.tags` 成对配置**，见 `self-hosted-runner.md`。
+- **`docker` 三选一**：`image` / `build`（Dockerfile，自动缓存）/ `devcontainer`；
+  不写则用平台缺省镜像，缺省值以官方文档为准。
+- **`lock`**：先按需要保护的范围选择 Pipeline、Stage 或 Job，见下方「锁与并发控制」。
+- **`imports`**：密钥仓库走 https 绝对路径；Pipeline 级对全部 stages 生效，Stage 级只对当前 Stage 生效——
+  只有某个 Stage 要用的密钥在 Stage 级引用。
+- **分支与事件的归属**：`issue.*` / `tag_push` / `tag_deploy.*` / `vscode` / `auto_tag` 与分支无关，
+  写在 `$` 兜底分支下；`crontab` 写在具体分支名下；`issue.comment@npc` / `pull_request.comment@npc`
+  按角色名写在 `$` 或具体角色名下。
+
+### Stage 字段易错点
+
+- **缩进一律空格**；分支名含特殊字符时用引号包裹，如 `"feature/*"`。
+
+- `image` **只覆盖镜像**，不覆盖 `build`/`devcontainer` 等其他构建环境写法。
+- `retry`、`timeout`、`allowFailure`、`ifModify`、`ifNewBranch`、`if` 都可写在 Stage 上；
+  其中 `ifModify`、`allowFailure` 支持变量替换。
+- **`scripts` 不等于 `script`**：脚本任务用 `script`（单条或多行），多命令写在一个 `script` 里即可。
+
+### jobs 写法
+
+同一个 Stage 下 `jobs` 可用**数组**（每项 `name` + 任务体）或**对象**（key 即 job 名），
+两种写法语法上都成立，各自的执行顺序以官方语法手册为准。
+
+> **Job 并行按需取用**：本 skill 聚焦串行配法，
+> 有并行诉求时按「诊断」一节先确认瓶颈，再照官方文档落笔。
+
+### 锁与并发控制
+
+选能覆盖共享操作的最小范围：整条流水线互斥用 [Pipeline](https://docs.cnb.cool/zh/build/grammar.html#pipeline-lock)，多个任务必须一起互斥用 [Stage](https://docs.cnb.cool/zh/build/grammar.html#stage-lock)，只锁一个任务用 [Job](https://docs.cnb.cool/zh/build/grammar.html#job-lock)。字段、默认值、单位和完整语法见对应官方文档。
+
+- **按共享目标选 `key`。** 同仓库的竞争方显式用同一个键；不同仓库不能靠这把锁协调。父层持锁时，子层不要再申请同一个键，避免等自己释放。锁的有效期应覆盖受保护操作。长操作先核对部署版本支持的有效期上限；若上限覆盖不了操作，不要只靠增大 `expires` 保证互斥。
+- **`wait` 默认 `false`，锁被占用时直接失败。** 需要排队时显式写 `wait: true`，并按需配 `timeout`；Pipeline、Stage、Job 三层一致。
+- **部署不能中断时，不开 `cancel-in-progress`。** Pipeline 层只有在旧部署允许被替代时，才用 `wait: true` 和 `cancel-in-wait: true` 丢弃排队项；如果每次都必须执行，就等待但不丢弃。不要把流水线级的取消配置套到 Stage 或 Job。
+
+**Job 锁：构建可并发，只让写入同一个目标的发布任务互斥。**
 
 ```yaml
 main:
   push:
-    - name: ci                   # 名称（显示在构建界面）
-      runner:
-        cpus: 2                  # CPU 核数（内存 = CPU x 2G）
-        tags: cnb:arch:amd64     # 节点标签（支持变量替换）
-      docker:                    # 构建环境（三选一）
-        image: node:20           # 方式 1：指定镜像
-      # docker:
-      #   build:                 # 方式 2：Dockerfile 构建（自动缓存）
-      #     dockerfile: ./Dockerfile
-      #     by: [package.json]
-      #     versionBy: [package-lock.json]
-      # docker:
-      #   devcontainer: .devcontainer/devcontainer.json  # 方式 3
-      services:
-        - docker                 # Docker-in-Docker
-      env:
-        NODE_ENV: production
-      imports:
-        - ./secrets.yml          # 导入环境变量（密钥仓库文件）
-      lock:
-        key: deploy-lock         # 防并发锁
-        wait: true
-        cancel-in-progress: true
-      retry: 2                   # 失败重试
-      ifModify: ["src/**"]       # Pipeline 级文件变更条件
-      stages: [...]              # 主阶段
-      failStages: [...]          # 仅失败时执行
-      endStages: [...]           # 始终执行
+    - name: build-and-publish
+      stages:
+        - name: build
+          script: ./build.sh
+        - name: release
+          jobs:
+            - name: publish
+              lock:
+                key: publish-shared-target
+                wait: true
+              script: ./publish.sh
 ```
 
-> 未指定 docker 时使用缺省镜像 `cnbcool/default-build-env`。
-> **在线文档**：${CNB_WEB_PROTOCOL:-https}://docs.${CNB_WEB_HOST:-cnb.cool}/zh/build/build-env.md
+### include 与 !reference
 
----
+- **合并规则**：数组追加，对象同名键后者覆盖，本地优先（细节见官方简化配置文档）。
+- **引用源 key 以 `.` 开头**（如 `.docker-config`），否则会被当成分支名。
+- **`!reference` 只取值**，不支持 `<<:` 合并展开；要合并展开只能用同文件内的 YAML 锚点 `&`/`*`。
+- `!reference` 可多级取值：`!reference [.wecom, warrior_robot]`。
+- 实战模式（`.ci/` 拆分、模板继承、跨仓库 include）见 `best-practices.md`「复用机制」「多模块编排与 Monorepo」两节。
 
-## Stage 全部字段
+### 数据卷缓存
 
-```yaml
-stages:
-  - name: install
-    script: npm ci               # 单行/多行脚本
-    timeout: 10m                 # 超时（ms/s/m/h）
-    retry: 2
-    allowFailure: true           # 支持变量替换
-    ifModify: ["**/*.ts"]        # 文件变更条件（支持变量替换）
-    ifNewBranch: true            # 仅新分支执行
-    if: '[ "$RUN" = "true" ]'    # 自定义条件脚本
-    image: node:18               # 覆盖 Pipeline 镜像（仅支持 image）
-    env:
-      KEY: value
-    imports: ./stage-env.yml
-    jobs: [...]                  # 多 job
-```
+`docker.volumes` 支持写时复制 / 读写 / Pipeline 内共享 / 只读几种模式。
+**模式后缀与「能不能并发」以官方缓存文档为准**，并发流水线下最容易暴露问题。
 
----
+### 变量替换
 
-## Job 并发模式
-
-```yaml
-# 串行（数组）          # 并行（对象）
-jobs:                   jobs:
-  - name: test            test:
-    script: npm test        script: npm test
-  - name: lint            lint:
-    script: npm run lint    script: npm run lint
-```
-
----
-
-## Include 和 !reference
-
-```yaml
-# .cnb.yml
-include:
-  - .ci/build.yml                               # 本地
-  - "${CNB_WEB_ENDPOINT:-https://cnb.cool}/org/tpl/-/blob/main/ci.yml"  # 远程
-  - path: .ci/optional.yml
-    ignoreError: true
-
-# 合并规则：数组追加，对象同名键后者覆盖，本地优先
-```
-
-```yaml
-# !reference 跨文件引用值（标量/数组/对象片段）
-docker: !reference [.docker-config]              # 引用对象
-volumes: !reference [.shared-volumes]            # 引用数组
-robot: !reference [.wecom, robot-id]             # 引用标量（多级路径）
-stages: !reference [.common-pipeline, stages]    # 支持最多 10 层嵌套
-```
-
-> `!reference` 只能引用值，不能做 `<<: *anchor` 的合并展开。合并展开只能用 YAML 锚点（同文件内）。
-> **在线文档**：${CNB_WEB_PROTOCOL:-https}://docs.${CNB_WEB_HOST:-cnb.cool}/zh/build/simplify-configuration.md
-
----
-
-## 数据卷缓存
-
-```yaml
-docker:
-  volumes:
-    - node_modules              # cow（默认，写时复制，支持并发）
-    - cache:/root/.npm:rw       # 读写（串行场景）
-    - shared:/data:data         # 临时数据卷（Pipeline 内共享）
-    - readonly:/data:ro         # 只读
-```
-
----
-
-## 变量替换
-
-以下字段支持 `$VAR` 替换：`env`、`imports`、`options`/`optionsFrom`、`settings`/`settingsFrom`、`docker`(image/build/volumes)、`stage.image`、`ifModify`、`name`、`lock.key`、`allowFailure`、`runner.tags`。用 `\$` 阻止替换。
-
----
-
-## 部署配置
-
-通过 `.cnb/tag_deploy.yml` 定义部署环境、审批流程、部署按钮，触发 `tag_deploy.*` 事件。
-
-```yaml
-# .cnb/tag_deploy.yml
-environments:
-  - name: staging
-    env: { tag_name: $CNB_BRANCH }
-  - name: production
-    require:
-      - environmentName: staging       # 前置环境
-        after: 1800                    # 等待秒数
-      - approver:                      # 审批
-          users: [deployer1]
-          roles: [master]
-        title: 生产部署审批
-
-# .cnb.yml 中配置部署流水线
-$:
-  tag_deploy.staging:
-    - stages:
-        - name: deploy
-          script: ./deploy.sh staging
-  tag_deploy.production:
-    - stages:
-        - name: deploy
-          script: ./deploy.sh production
-```
-
-> **在线文档**：${CNB_WEB_PROTOCOL:-https}://docs.${CNB_WEB_HOST:-cnb.cool}/zh/build/deploy.md
-
----
-
-## 手动触发（Web Trigger）
-
-通过 `.cnb/web_trigger.yml` 配置自定义按钮，支持输入参数（input/textarea/select/switch/radio）、权限控制、分组。
-
-```yaml
-# .cnb/web_trigger.yml
-branch:
-  - reg: ^release
-    buttons:
-      - name: 部署
-        event: web_trigger_deploy
-        permissions:
-          roles: [master, developer]
-        inputs:
-          target_env:
-            name: 目标环境
-            type: select
-            options:
-              - { name: staging, value: staging }
-              - { name: production, value: production }
-```
-
-> **在线文档**：${CNB_WEB_PROTOCOL:-https}://docs.${CNB_WEB_HOST:-cnb.cool}/zh/build/web-trigger.html
+支持 `$VAR` 的字段清单见 `env-variables.md`「变量替换」；用 `\$` 阻止替换。

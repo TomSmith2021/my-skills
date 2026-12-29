@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "skill_id": "f12ddff6-679d-46a0-aef0-16d016d608fb",
+  "path": "cnb-npc-help-npc",
+  "path_key": "cnb-npc-help-npc",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "git",
+    "ref": "https://cnb.cool/cnb/skills/cnb-skill.git",
+    "subpath": "skills/cnb-npc-help-npc",
+    "branch": "main",
+    "revision": "603a7bc164936a25a5db452a7d73e4b2c9c8c283"
+  }
+}
