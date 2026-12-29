@@ -19,7 +19,14 @@ multica_huiwei auth status
 multica_huiwei workspace list
 ```
 
-若未登录，提示用户在本机终端执行 `multica --profile huiwei --server-url https://agent.huiwei.tech login` 完成浏览器授权。也可追加 `--token` 在本机交互输入。不要索要、打印或存储令牌，不要回退到默认 profile。登录可能自动监听工作空间。
+首次连接或遇到 No app URL configured 时，运行 `multica --profile huiwei config show | grep -E "^(server_url|app_url):"`。核对两个地址，只补齐未设置的项，已有地址不符时先确认。此部署前后端同域。
+
+```sh
+multica --profile huiwei config set server_url https://agent.huiwei.tech
+multica --profile huiwei config set app_url https://agent.huiwei.tech
+```
+
+若未登录，提示用户在本机终端执行 `multica --profile huiwei login` 完成浏览器授权。也可追加 `--token` 在本机交互输入。不要索要、打印或存储令牌，不要回退到默认 profile。登录可能自动监听工作空间。
 
 根据链接、项目和用户指定的工作空间选取 UUID。多个候选无法区分时先澄清。将下列变量替换为查询到的真实值。通过每次传参限定工作空间，避免切换全局默认值。
 
