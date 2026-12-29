@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "scenario_id": "8c2ceaea-cc95-4b05-a44c-ea649e9939c6",
+  "name": "Multica",
+  "description": "Multica 任务与评论管理",
+  "icon": null,
+  "sort_order": 999
+}

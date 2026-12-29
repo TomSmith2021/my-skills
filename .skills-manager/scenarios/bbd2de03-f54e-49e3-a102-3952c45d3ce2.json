@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "scenario_id": "bbd2de03-f54e-49e3-a102-3952c45d3ce2",
+  "name": "Tools",
+  "description": "日常资讯与网页访问",
+  "icon": null,
+  "sort_order": 999
+}

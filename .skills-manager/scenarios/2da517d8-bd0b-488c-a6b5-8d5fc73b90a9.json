@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "scenario_id": "2da517d8-bd0b-488c-a6b5-8d5fc73b90a9",
+  "name": "Design",
+  "description": "设计类技能，预留给灵境设计等项目",
+  "icon": null,
+  "sort_order": 999
+}
