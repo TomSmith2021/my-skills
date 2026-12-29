@@ -4,3 +4,10 @@ Thumbs.db
 .skills-manager.lock
 __pycache__/
 *.pyc
+
+# skills-manager: oversized skills excluded from backup (auto-managed)
+/gstack/
+/.skills-manager/skills/7ee29bfc-ef86-4a0c-b9cf-d61630fd6211.json
+/gstack-codex/
+/.skills-manager/skills/544786fb-5ed5-42f5-8ffd-1056f9239d65.json
+# skills-manager: end oversized skills

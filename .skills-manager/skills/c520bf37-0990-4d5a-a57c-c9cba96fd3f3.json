@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "c520bf37-0990-4d5a-a57c-c9cba96fd3f3",
+  "path": "web-access",
+  "path_key": "web-access",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

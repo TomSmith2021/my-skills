@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "5e83f75d-4c64-46f2-84a8-fb32dfc32303",
+  "path": "_gstack-command",
+  "path_key": "_gstack-command",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}
