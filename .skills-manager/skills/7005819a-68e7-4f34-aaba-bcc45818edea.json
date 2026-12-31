@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "7005819a-68e7-4f34-aaba-bcc45818edea",
+  "path": "huiwei-hr",
+  "path_key": "huiwei-hr",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}
