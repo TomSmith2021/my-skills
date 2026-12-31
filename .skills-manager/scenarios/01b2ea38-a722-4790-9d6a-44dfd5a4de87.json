@@ -3,6 +3,6 @@
   "scenario_id": "01b2ea38-a722-4790-9d6a-44dfd5a4de87",
   "name": "CNB",
   "description": "CNB 仓库、代码审查与流水线",
-  "icon": null,
+  "icon": "code-2",
   "sort_order": 999
 }
